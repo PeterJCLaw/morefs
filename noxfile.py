@@ -19,8 +19,8 @@ locations = "src", "tests"
         "3.13",
         "3.14",
         "3.15",
-        "pypy3.9",
-        "pypy3.10",
+        "pypy3.11",
+        "pypy3.12",
     ]
 )
 def tests(session: nox.Session) -> None:

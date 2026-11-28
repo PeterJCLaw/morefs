@@ -23,8 +23,8 @@ jobs:
         os: [ubuntu-24.04, windows-latest, macos-latest]
         pyv: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
         include:
-          - {os: ubuntu-latest, pyv: 'pypy3.9'}
-          - {os: ubuntu-latest, pyv: 'pypy3.10'}
+          - {os: ubuntu-latest, pyv: 'pypy3.11'}
+          - {os: ubuntu-latest, pyv: 'pypy3.12'}
 
     steps:
       - name: Check out the repository
