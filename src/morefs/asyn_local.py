@@ -50,7 +50,6 @@ class AsyncLocalFileSystem(AsyncFileSystem, LocalFileSystem):
 
     mirror_sync_methods = False
 
-    _cat_file = wrap(LocalFileSystem.cat_file)
     _chmod = wrap(LocalFileSystem.chmod)
     _cp_file = wrap(LocalFileSystem.cp_file)
     _created = wrap(LocalFileSystem.created)
@@ -69,18 +68,105 @@ class AsyncLocalFileSystem(AsyncFileSystem, LocalFileSystem):
     # https://github.com/fsspec/filesystem_spec/pull/1585
     _mv = wrap(getattr(LocalFileSystem, "mv", None) or LocalFileSystem.mv_file)  # type: ignore[call-overload]
     _mv_file = _mv
-    _pipe_file = wrap(LocalFileSystem.pipe_file)
     _put_file = wrap(LocalFileSystem.put_file)
-    _read_bytes = wrap(LocalFileSystem.read_bytes)
-    _read_text = wrap(LocalFileSystem.read_text)
     _rm = wrap(LocalFileSystem.rm)
     _rm_file = wrap(LocalFileSystem.rm_file)
     _rmdir = wrap(LocalFileSystem.rmdir)
     _touch = wrap(LocalFileSystem.touch)
     _symlink = wrap(LocalFileSystem.symlink)
-    _write_bytes = wrap(LocalFileSystem.write_bytes)
-    _write_text = wrap(LocalFileSystem.write_text)
     sign = LocalFileSystem.sign
+
+    async def _read_text(
+        self,
+        path,
+        encoding="utf-8",
+        # errors=None,
+        # newline=None,
+        **kwargs,
+    ):
+        """Get the contents of the file as a string.
+
+        Parameters
+        ----------
+        path: str
+            URL of file on this filesystems
+        encoding: same as `open`
+
+        Note: `errors` and `newline` are not yet supported by `aiofile`.
+        """
+        async with await self.open_async(
+            path,
+            mode="r",
+            encoding=encoding,
+            # errors=errors,
+            # newline=newline,
+            **kwargs,
+        ) as f:
+            return await f.read()
+
+    async def _write_text(
+        self,
+        path,
+        value,
+        encoding="utf-8",
+        # errors=None,
+        # newline=None,
+        **kwargs,
+    ):
+        """Write the text to the given file.
+
+        An existing file will be overwritten.
+
+        Parameters
+        ----------
+        path: str
+            URL of file on this filesystems
+        value: str
+            Text to write.
+        encoding: same as `open`
+
+        Note: `errors` and `newline` are not yet supported by `aiofile`.
+        """
+        async with await self.open_async(
+            path,
+            mode="w",
+            encoding=encoding,
+            # errors=errors,
+            # newline=newline,
+            **kwargs,
+        ) as f:
+            return await f.write(value)
+
+    async def _cat_file(self, path, start=None, end=None, **kwargs):
+        """Get the content of a file
+
+        Parameters
+        ----------
+        path: URL of file on this filesystems
+        start, end: int
+            Bytes limits of the read. If negative, backwards from end,
+            like usual python slices. Either can be None for start or
+            end of file, respectively
+        kwargs: passed to ``open()``.
+        """
+        # explicitly set buffering off?
+        async with await self.open_async(path, "rb", **kwargs) as f:
+            if start is not None:
+                if start >= 0:
+                    await f.seek(start)
+                else:
+                    await f.seek(max(0, f.size + start))
+            if end is not None:
+                if end < 0:
+                    end = f.size + end
+                return await f.read(end - await f.tell())
+            return await f.read()
+
+    async def _pipe_file(self, path, value, mode="overwrite", **kwargs):
+        """Set the bytes of given file"""
+        mode = "xb" if mode == "create" else "wb"
+        async with await self.open_async(path, mode=mode, **kwargs) as f:
+            await f.write(value)
 
     async def _get_file(self, src, dst, **kwargs):  # pylint: disable=arguments-renamed
         if not iscoroutinefunction(getattr(dst, "write", None)):
@@ -100,3 +186,14 @@ class AsyncLocalFileSystem(AsyncFileSystem, LocalFileSystem):
         if self.auto_mkdir and "w" in mode:
             await self._makedirs(self._parent(path), exist_ok=True)
         return await aiofile.async_open(path, mode, **kwargs)
+
+    # ------------------------------------------------------------------------
+    # Aliases
+
+    async def _read_bytes(self, path, start=None, end=None, **kwargs):
+        """Alias of `AsyncLocalFileSystem._cat_file`."""
+        return await self._cat_file(path, start=start, end=end, **kwargs)
+
+    async def _write_bytes(self, path, value, **kwargs):
+        """Alias of `AsyncLocalFileSystem._pipe_file`."""
+        return await self._pipe_file(path, value, **kwargs)

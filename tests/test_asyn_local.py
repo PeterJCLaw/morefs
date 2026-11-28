@@ -94,6 +94,47 @@ async def test_open_async(tmp_path, fs):
 
 
 @pytest.mark.asyncio
+async def test_read_text(tmp_path, localfs, fs):
+    localfs.write_bytes(tmp_path / "foo", b"foo-quox")
+
+    assert await fs._read_text(tmp_path / "foo") == "foo-quox"
+
+
+@pytest.mark.asyncio
+async def test_read_bytes(tmp_path, localfs, fs):
+    localfs.write_bytes(tmp_path / "foo", b"foo-quox")
+
+    assert await fs._read_bytes(tmp_path / "foo") == b"foo-quox"
+
+@pytest.mark.asyncio
+async def test_cat_file(tmp_path, localfs, fs):
+    localfs.write_bytes(tmp_path / "foo", b"foo-quox")
+
+    assert await fs._cat_file(tmp_path / "foo") == b"foo-quox"
+
+
+@pytest.mark.asyncio
+async def test_write_text(tmp_path, localfs, fs):
+    await fs._write_text(tmp_path / "foo", "foo-baz")
+
+    assert localfs.cat_file(tmp_path / "foo") == b"foo-baz"
+
+
+@pytest.mark.asyncio
+async def test_write_bytes(tmp_path, localfs, fs):
+    await fs._write_bytes(tmp_path / "foo", b"foo-baz")
+
+    assert localfs.cat_file(tmp_path / "foo") == b"foo-baz"
+
+
+@pytest.mark.asyncio
+async def test_pipe_file(tmp_path, localfs, fs):
+    await fs._pipe_file(tmp_path / "foo", b"foo-baz")
+
+    assert localfs.cat_file(tmp_path / "foo") == b"foo-baz"
+
+
+@pytest.mark.asyncio
 async def test_get_file(tmp_path, fs):
     await fs._pipe_file(tmp_path / "foo", b"foo")
     await fs._get_file(tmp_path / "foo", tmp_path / "bar")
