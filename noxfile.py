@@ -13,13 +13,14 @@ locations = "src", "tests"
 
 @nox.session(
     python=[
-        "3.9",
         "3.10",
         "3.11",
         "3.12",
         "3.13",
-        "pypy3.9",
-        "pypy3.10",
+        "3.14",
+        "3.15",
+        "pypy3.11",
+        "pypy3.12",
     ]
 )
 def tests(session: nox.Session) -> None:
